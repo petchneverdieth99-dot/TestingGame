@@ -765,7 +765,7 @@ mod tests {
         run(&mut g, 1.0, 0.0, 1.4);
         assert!(!g.actors[0].trail.is_empty(), "trail should exist outside turf");
         run(&mut g, 0.0, -1.0, 0.35);
-        run(&mut g, -1.0, 0.0, 2.2);
+        run(&mut g, -1.0, 0.0, 1.9);
         assert!(
             g.counts[0] > before,
             "capturing a loop should grow territory ({} -> {})",
