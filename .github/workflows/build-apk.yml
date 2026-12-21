@@ -28,17 +28,25 @@ jobs:
 
       - name: Install Android platform + NDK
         run: |
-          set -x
+          set +e
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -1)
-          echo "sdkmanager=$SDKMANAGER"
+          echo "::warning::sdkmanager=$SDKMANAGER"
+          echo "::warning::platforms=$(ls "$ANDROID_HOME/platforms" 2>&1 | tr '\n' ' ') build-tools=$(ls "$ANDROID_HOME/build-tools" 2>&1 | tr '\n' ' ') ndk=$(ls "$ANDROID_HOME/ndk" 2>&1 | tr '\n' ' ')"
           if [ -z "$SDKMANAGER" ]; then
             echo "::error::sdkmanager not found under $ANDROID_HOME/cmdline-tools"
-            ls -R "$ANDROID_HOME/cmdline-tools" | head -60
             exit 1
           fi
-          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --version
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11394342"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --version >/tmp/sdkver.log 2>&1
+          echo "::warning::sdkversion rc=$? out=$(tr '\n' '|' </tmp/sdkver.log | cut -c1-300)"
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/tmp/sdklic.log 2>&1
+          echo "::warning::licenses rc=$? tail=$(tail -c 300 /tmp/sdklic.log | tr '\n' '|')"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11394342" >/tmp/sdkinstall.log 2>&1
+          rc=$?
+          echo "::warning::install rc=$rc tail=$(tail -c 900 /tmp/sdkinstall.log | tr '\n' '|')"
+          if [ $rc -ne 0 ]; then
+            echo "::error::sdkmanager install failed rc=$rc"
+            exit 1
+          fi
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.3.11394342" >> "$GITHUB_ENV"
           ls "$ANDROID_HOME/ndk"
 
