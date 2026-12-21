@@ -288,7 +288,6 @@ impl Game for AgarGame {
 
         // ejects physics + merge back
         let mut ei = 0;
-        let mut merged: Vec<usize> = Vec::new();
         while ei < self.ejects.len() {
             let e = &mut self.ejects[ei];
             e.age += dt;

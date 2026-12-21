@@ -54,13 +54,13 @@ jobs:
         run: |
           rc=0; cargo test --lib --no-default-features >/tmp/test.log 2>&1 || rc=$?
           tail -80 /tmp/test.log
-          if [ $rc -ne 0 ]; then echo "::error::cargo-test rc=$rc tail: $(tail -c 1800 /tmp/test.log | tr '\n' '|')"; exit 1; fi
+          if [ $rc -ne 0 ]; then echo "::error::cargo-test rc=$rc tail: $(sed 's/\x1b\[[0-9;]*m//g' /tmp/test.log | grep -iA6 'error' | head -c 1700 | tr '\n' '|')"; exit 1; fi
 
       - name: Render headless screenshots (smoke test all games)
         run: |
           rc=0; cargo run --no-default-features --features desktop -- --screenshot shots >/tmp/shots.log 2>&1 || rc=$?
           tail -40 /tmp/shots.log
-          if [ $rc -ne 0 ]; then echo "::error::screenshot rc=$rc tail: $(tail -c 1800 /tmp/shots.log | tr '\n' '|')"; exit 1; fi
+          if [ $rc -ne 0 ]; then echo "::error::screenshot rc=$rc tail: $(sed 's/\x1b\[[0-9;]*m//g' /tmp/shots.log | grep -iA6 'error' | head -c 1700 | tr '\n' '|')"; exit 1; fi
           ls -la shots
 
       - name: Build Rust native libs for Android
@@ -69,7 +69,7 @@ jobs:
           echo "::warning::ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
           rc=0; cargo ndk -t arm64-v8a -t x86_64 -o android/app/src/main/jniLibs build --release --no-default-features --features android >/tmp/ndk.log 2>&1 || rc=$?
           tail -40 /tmp/ndk.log
-          if [ $rc -ne 0 ]; then echo "::error::cargo-ndk rc=$rc tail: $(tail -c 1800 /tmp/ndk.log | tr '\n' '|')"; exit 1; fi
+          if [ $rc -ne 0 ]; then echo "::error::cargo-ndk rc=$rc tail: $(sed 's/\x1b\[[0-9;]*m//g' /tmp/ndk.log | grep -iA6 'error' | head -c 1700 | tr '\n' '|')"; exit 1; fi
           find android/app/src/main/jniLibs -type f -ls
 
       - name: Set up Gradle
@@ -81,10 +81,10 @@ jobs:
         run: |
           cd android
           rc=0; gradle wrapper --gradle-version 8.7 --distribution-type bin >/tmp/wrap.log 2>&1 || rc=$?
-          if [ $rc -ne 0 ]; then echo "::error::gradle-wrapper rc=$rc tail: $(tail -c 1200 /tmp/wrap.log | tr '\n' '|')"; exit 1; fi
+          if [ $rc -ne 0 ]; then echo "::error::gradle-wrapper rc=$rc tail: $(sed 's/\x1b\[[0-9;]*m//g' /tmp/wrap.log | grep -iA6 'error' | head -c 1700 | tr '\n' '|')"; exit 1; fi
           rc=0; ./gradlew assembleDebug --no-daemon >/tmp/gradle.log 2>&1 || rc=$?
           tail -40 /tmp/gradle.log
-          if [ $rc -ne 0 ]; then echo "::error::gradle rc=$rc tail: $(tail -c 1800 /tmp/gradle.log | tr '\n' '|')"; exit 1; fi
+          if [ $rc -ne 0 ]; then echo "::error::gradle rc=$rc tail: $(sed 's/\x1b\[[0-9;]*m//g' /tmp/gradle.log | grep -iA6 'error' | head -c 1700 | tr '\n' '|')"; exit 1; fi
 
       - name: Package APK artifact
         id: pkg
