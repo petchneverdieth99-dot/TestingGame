@@ -51,18 +51,25 @@ jobs:
           tool: cargo-ndk
 
       - name: Run Rust unit tests
-        run: cargo test --lib --no-default-features
+        run: |
+          cargo test --lib --no-default-features >/tmp/test.log 2>&1; rc=$?
+          tail -80 /tmp/test.log
+          if [ $rc -ne 0 ]; then echo "::error::cargo-test rc=$rc tail: $(tail -c 1800 /tmp/test.log | tr '\n' '|')"; exit 1; fi
 
       - name: Render headless screenshots (smoke test all games)
         run: |
-          cargo run --no-default-features --features desktop -- --screenshot shots
+          cargo run --no-default-features --features desktop -- --screenshot shots >/tmp/shots.log 2>&1; rc=$?
+          tail -40 /tmp/shots.log
+          if [ $rc -ne 0 ]; then echo "::error::screenshot rc=$rc tail: $(tail -c 1800 /tmp/shots.log | tr '\n' '|')"; exit 1; fi
           ls -la shots
 
       - name: Build Rust native libs for Android
         run: |
           export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/27.3.13750724}"
-          echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
-          cargo ndk -t arm64-v8a -t x86_64 -o android/app/src/main/jniLibs build --release --no-default-features --features android
+          echo "::warning::ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
+          cargo ndk -t arm64-v8a -t x86_64 -o android/app/src/main/jniLibs build --release --no-default-features --features android >/tmp/ndk.log 2>&1; rc=$?
+          tail -40 /tmp/ndk.log
+          if [ $rc -ne 0 ]; then echo "::error::cargo-ndk rc=$rc tail: $(tail -c 1800 /tmp/ndk.log | tr '\n' '|')"; exit 1; fi
           find android/app/src/main/jniLibs -type f -ls
 
       - name: Set up Gradle
@@ -73,8 +80,11 @@ jobs:
       - name: Build APK
         run: |
           cd android
-          gradle wrapper --gradle-version 8.7 --distribution-type bin
-          ./gradlew assembleDebug --no-daemon
+          gradle wrapper --gradle-version 8.7 --distribution-type bin >/tmp/wrap.log 2>&1; rc=$?
+          if [ $rc -ne 0 ]; then echo "::error::gradle-wrapper rc=$rc tail: $(tail -c 1200 /tmp/wrap.log | tr '\n' '|')"; exit 1; fi
+          ./gradlew assembleDebug --no-daemon >/tmp/gradle.log 2>&1; rc=$?
+          tail -40 /tmp/gradle.log
+          if [ $rc -ne 0 ]; then echo "::error::gradle rc=$rc tail: $(tail -c 1800 /tmp/gradle.log | tr '\n' '|')"; exit 1; fi
 
       - name: Package APK artifact
         id: pkg
