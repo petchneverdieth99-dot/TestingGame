@@ -764,7 +764,7 @@ mod tests {
         // go east out of turf, then north, then west back home
         run(&mut g, 1.0, 0.0, 1.4);
         assert!(!g.actors[0].trail.is_empty(), "trail should exist outside turf");
-        run(&mut g, 0.0, -1.0, 0.7);
+        run(&mut g, 0.0, -1.0, 0.35);
         run(&mut g, -1.0, 0.0, 2.2);
         assert!(
             g.counts[0] > before,
