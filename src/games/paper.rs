@@ -16,7 +16,10 @@ fn cidx(cx: i32, cy: i32) -> usize {
     (cy * COLS + cx) as usize
 }
 fn cell_of(x: f32, y: f32) -> (i32, i32) {
-    ((x / CELL).floor() as i32).clamp(0, COLS - 1), ((y / CELL).floor() as i32).clamp(0, ROWS - 1)
+    (
+        ((x / CELL).floor() as i32).clamp(0, COLS - 1),
+        ((y / CELL).floor() as i32).clamp(0, ROWS - 1),
+    )
 }
 fn cell_center(cx: i32, cy: i32) -> (f32, f32) {
     (cx as f32 * CELL + CELL * 0.5, cy as f32 * CELL + CELL * 0.5)

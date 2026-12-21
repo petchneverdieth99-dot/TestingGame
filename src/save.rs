@@ -11,6 +11,8 @@ pub struct SaveData {
     /// best[0]=snake, best[1]=agar, best[2]=paper, best[3]=shooter
     pub best: [u32; 4],
     pub plays: u32,
+    /// transient dirty flag (not persisted as-is)
+    pub save_needed: bool,
 }
 
 impl Default for SaveData {

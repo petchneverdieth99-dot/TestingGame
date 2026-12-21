@@ -65,7 +65,7 @@ fn layout(w: f32, h: f32) -> Layout {
             card_h,
         );
     }
-    Layout { s, name_rect, color_circles, cards, cards_top }
+    Layout { s, name_rect, color_circles: circles, cards, cards_top }
 }
 
 impl Hub {

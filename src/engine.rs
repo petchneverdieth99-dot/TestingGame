@@ -491,7 +491,7 @@ impl FrameBuffer {
             for row in 0..7 {
                 for col in 0..5 {
                     if g[row] & (0b10000 >> col) != 0 {
-                        self.fill_rect(cx + col * scale, y + row * scale, scale, scale, c);
+                        self.fill_rect(cx + col as i32 * scale, y + row as i32 * scale, scale, scale, c);
                     }
                 }
             }
