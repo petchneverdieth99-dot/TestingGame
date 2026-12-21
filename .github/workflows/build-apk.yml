@@ -26,33 +26,21 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Probe Android environment
-        run: |
-          echo "::warning::ANDROID_HOME=${ANDROID_HOME:-UNSET} ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-UNSET} JAVA_HOME=${JAVA_HOME:-UNSET}"
-          echo "::warning::sdkmanager=$(which sdkmanager || echo none) java=$(java -version 2>&1 | head -1)"
-          echo "::warning::ls HOME: $(ls ~ 2>&1 | tr '\n' ' ' | cut -c1-300)"
-          if [ -n "${ANDROID_HOME:-}" ]; then echo "::warning::ls ANDROID_HOME: $(ls "$ANDROID_HOME" 2>&1 | tr '\n' ' ' | cut -c1-300)"; fi
-          echo "::warning::cmdline-tools probe: $(curl -sI -m 15 https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip 2>&1 | head -3 | tr '\n' ' ')"
-          echo "::warning::google probe: $(curl -sI -m 15 https://www.google.com 2>&1 | head -2 | tr '\n' ' ')"
-          true
-
       - name: Install Android platform + NDK
         run: |
           set -x
-          export ANDROID_HOME="$HOME/android-sdk"
-          export ANDROID_SDK_ROOT="$ANDROID_HOME"
-          mkdir -p "$ANDROID_HOME/cmdline-tools"
-          curl -fsSL --retry 3 -o /tmp/cmdtools.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
-          unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
-          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -1)
+          echo "sdkmanager=$SDKMANAGER"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager not found under $ANDROID_HOME/cmdline-tools"
+            ls -R "$ANDROID_HOME/cmdline-tools" | head -60
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --version
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11394342"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.3.11394342" >> "$GITHUB_ENV"
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager --version
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11394342"
-          ls "$ANDROID_HOME/ndk/26.3.11394342" | head
+          ls "$ANDROID_HOME/ndk"
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
