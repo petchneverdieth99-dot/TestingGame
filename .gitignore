@@ -1,0 +1,13 @@
+/target/
+/shots/
+dist/
+*.apk
+ioarena_save.txt
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/app/src/main/jniLibs/
+android/gradle/wrapper/gradle-wrapper.jar
+android/gradlew
+android/gradlew.bat

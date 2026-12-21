@@ -1,0 +1,123 @@
+name: Build APK (IO Arena)
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+  push:
+    branches:
+      - "arena/**"
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Select preinstalled NDK
+        run: |
+          echo "::warning::platforms=$(ls "$ANDROID_HOME/platforms" | tr '\n' ' ') build-tools=$(ls "$ANDROID_HOME/build-tools" | tr '\n' ' ') ndk=$(ls "$ANDROID_HOME/ndk" | tr '\n' ' ')"
+          if [ -d "$ANDROID_HOME/ndk/27.3.13750724" ]; then
+            NDK_DIR="$ANDROID_HOME/ndk/27.3.13750724"
+          else
+            NDK_DIR=$(ls -d "$ANDROID_HOME"/ndk/*/ | sort -V | tail -1)
+            NDK_DIR=${NDK_DIR%/}
+          fi
+          echo "::warning::using NDK=$NDK_DIR"
+          test -x "$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "IOARENA_NDK_VERSION=$(basename "$NDK_DIR")" >> "$GITHUB_ENV"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Run Rust unit tests
+        run: |
+          rc=0; cargo test --lib --no-default-features >/tmp/test.log 2>&1 || rc=$?
+          tail -80 /tmp/test.log
+          if [ $rc -ne 0 ]; then echo "::error::cargo-test rc=$rc tail: $(sed 's/\x1b\[[0-9;]*m//g' /tmp/test.log | grep -iA10 -E 'error|FAILED|panicked|failures:' | head -c 1700 | tr '\n' '|')"; exit 1; fi
+
+      - name: Render headless screenshots (smoke test all games)
+        run: |
+          rc=0; cargo run --no-default-features --features desktop -- --screenshot shots >/tmp/shots.log 2>&1 || rc=$?
+          tail -40 /tmp/shots.log
+          if [ $rc -ne 0 ]; then echo "::error::screenshot rc=$rc tail: $(sed 's/\x1b\[[0-9;]*m//g' /tmp/shots.log | grep -iA6 'error' | head -c 1700 | tr '\n' '|')"; exit 1; fi
+          ls -la shots
+
+      - name: Build Rust native libs for Android
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/27.3.13750724}"
+          echo "::warning::ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
+          rc=0; cargo ndk -t arm64-v8a -t x86_64 -o android/app/src/main/jniLibs build --release --no-default-features --features android >/tmp/ndk.log 2>&1 || rc=$?
+          tail -40 /tmp/ndk.log
+          if [ $rc -ne 0 ]; then echo "::error::cargo-ndk rc=$rc tail: $(sed 's/\x1b\[[0-9;]*m//g' /tmp/ndk.log | grep -iA6 'error' | head -c 1700 | tr '\n' '|')"; exit 1; fi
+          find android/app/src/main/jniLibs -type f -ls
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build APK
+        run: |
+          cd android
+          rc=0; gradle wrapper --gradle-version 8.7 --distribution-type bin >/tmp/wrap.log 2>&1 || rc=$?
+          if [ $rc -ne 0 ]; then echo "::error::gradle-wrapper rc=$rc tail: $(sed 's/\x1b\[[0-9;]*m//g' /tmp/wrap.log | grep -iA6 'error' | head -c 1700 | tr '\n' '|')"; exit 1; fi
+          rc=0; ./gradlew assembleDebug --no-daemon >/tmp/gradle.log 2>&1 || rc=$?
+          tail -40 /tmp/gradle.log
+          if [ $rc -ne 0 ]; then echo "::error::gradle rc=$rc tail: $(sed 's/\x1b\[[0-9;]*m//g' /tmp/gradle.log | grep -iA6 'error' | head -c 1700 | tr '\n' '|')"; exit 1; fi
+
+      - name: Package APK artifact
+        id: pkg
+        run: |
+          VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/io-arena-v${VERSION}.apk"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          ls -la dist
+
+      - name: Upload APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: io-arena-v${{ steps.pkg.outputs.version }}-apk
+          path: dist/*.apk
+          if-no-files-found: error
+
+      - name: Upload screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: io-arena-screenshots
+          path: shots/*.png
+          if-no-files-found: warn
+
+      - name: Attach APK to GitHub Release
+        if: startsWith(github.ref_name, 'v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.apk
+            shots/hub.png
+            shots/snake.png
+            shots/agar.png
+            shots/paper.png
+            shots/shooter.png
+          fail_on_unmatched_files: true

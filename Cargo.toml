@@ -1,0 +1,32 @@
+[package]
+name = "ioarena"
+version = "0.1.0"
+edition = "2021"
+description = "IO Arena - an offline collection of .io-style arena games, written in Rust"
+license = "MIT"
+readme = "README.md"
+keywords = ["game", "io", "android", "offline"]
+categories = ["games"]
+
+[lib]
+name = "ioarena"
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[[bin]]
+name = "ioarena"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[features]
+default = ["desktop"]
+desktop = ["dep:minifb"]
+android = ["dep:jni"]
+
+[dependencies]
+minifb = { version = "0.28", optional = true }
+jni = { version = "0.21", optional = true }
+
+[profile.release]
+opt-level = 2
+strip = true
