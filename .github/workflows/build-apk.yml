@@ -54,7 +54,7 @@ jobs:
         run: |
           rc=0; cargo test --lib --no-default-features >/tmp/test.log 2>&1 || rc=$?
           tail -80 /tmp/test.log
-          if [ $rc -ne 0 ]; then echo "::error::cargo-test rc=$rc tail: $(sed 's/\x1b\[[0-9;]*m//g' /tmp/test.log | grep -iA6 'error' | head -c 1700 | tr '\n' '|')"; exit 1; fi
+          if [ $rc -ne 0 ]; then echo "::error::cargo-test rc=$rc tail: $(sed 's/\x1b\[[0-9;]*m//g' /tmp/test.log | grep -iA10 -E 'error|FAILED|panicked|failures:' | head -c 1700 | tr '\n' '|')"; exit 1; fi
 
       - name: Render headless screenshots (smoke test all games)
         run: |
