@@ -26,29 +26,19 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Install Android platform + NDK
+      - name: Select preinstalled NDK
         run: |
-          set +e
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -1)
-          echo "::warning::sdkmanager=$SDKMANAGER"
-          echo "::warning::platforms=$(ls "$ANDROID_HOME/platforms" 2>&1 | tr '\n' ' ') build-tools=$(ls "$ANDROID_HOME/build-tools" 2>&1 | tr '\n' ' ') ndk=$(ls "$ANDROID_HOME/ndk" 2>&1 | tr '\n' ' ')"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "::error::sdkmanager not found under $ANDROID_HOME/cmdline-tools"
-            exit 1
+          echo "::warning::platforms=$(ls "$ANDROID_HOME/platforms" | tr '\n' ' ') build-tools=$(ls "$ANDROID_HOME/build-tools" | tr '\n' ' ') ndk=$(ls "$ANDROID_HOME/ndk" | tr '\n' ' ')"
+          if [ -d "$ANDROID_HOME/ndk/27.3.13750724" ]; then
+            NDK_DIR="$ANDROID_HOME/ndk/27.3.13750724"
+          else
+            NDK_DIR=$(ls -d "$ANDROID_HOME"/ndk/*/ | sort -V | tail -1)
+            NDK_DIR=${NDK_DIR%/}
           fi
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --version >/tmp/sdkver.log 2>&1
-          echo "::warning::sdkversion rc=$? out=$(tr '\n' '|' </tmp/sdkver.log | cut -c1-300)"
-          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/tmp/sdklic.log 2>&1
-          echo "::warning::licenses rc=$? tail=$(tail -c 300 /tmp/sdklic.log | tr '\n' '|')"
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11394342" >/tmp/sdkinstall.log 2>&1
-          rc=$?
-          echo "::warning::install rc=$rc tail=$(tail -c 900 /tmp/sdkinstall.log | tr '\n' '|')"
-          if [ $rc -ne 0 ]; then
-            echo "::error::sdkmanager install failed rc=$rc"
-            exit 1
-          fi
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.3.11394342" >> "$GITHUB_ENV"
-          ls "$ANDROID_HOME/ndk"
+          echo "::warning::using NDK=$NDK_DIR"
+          test -x "$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "IOARENA_NDK_VERSION=$(basename "$NDK_DIR")" >> "$GITHUB_ENV"
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
@@ -70,7 +60,7 @@ jobs:
 
       - name: Build Rust native libs for Android
         run: |
-          export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/26.3.11394342}"
+          export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/27.3.13750724}"
           echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
           cargo ndk -t arm64-v8a -t x86_64 -o android/app/src/main/jniLibs build --release --no-default-features --features android
           find android/app/src/main/jniLibs -type f -ls
