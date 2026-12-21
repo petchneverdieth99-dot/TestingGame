@@ -26,6 +26,16 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Probe Android environment
+        run: |
+          echo "::warning::ANDROID_HOME=${ANDROID_HOME:-UNSET} ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-UNSET} JAVA_HOME=${JAVA_HOME:-UNSET}"
+          echo "::warning::sdkmanager=$(which sdkmanager || echo none) java=$(java -version 2>&1 | head -1)"
+          echo "::warning::ls HOME: $(ls ~ 2>&1 | tr '\n' ' ' | cut -c1-300)"
+          if [ -n "${ANDROID_HOME:-}" ]; then echo "::warning::ls ANDROID_HOME: $(ls "$ANDROID_HOME" 2>&1 | tr '\n' ' ' | cut -c1-300)"; fi
+          echo "::warning::cmdline-tools probe: $(curl -sI -m 15 https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip 2>&1 | head -3 | tr '\n' ' ')"
+          echo "::warning::google probe: $(curl -sI -m 15 https://www.google.com 2>&1 | head -2 | tr '\n' ' ')"
+          true
+
       - name: Install Android platform + NDK
         run: |
           set -x
