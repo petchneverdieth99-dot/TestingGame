@@ -113,5 +113,11 @@ jobs:
         if: startsWith(github.ref_name, 'v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.apk
+          files: |
+            dist/*.apk
+            shots/hub.png
+            shots/snake.png
+            shots/agar.png
+            shots/paper.png
+            shots/shooter.png
           fail_on_unmatched_files: true
