@@ -125,7 +125,7 @@ impl GameCtx {
     }
 }
 
-pub trait Game {
+pub trait Game: Send {
     fn update(&mut self, inp: &FrameInput, ctx: &GameCtx, dt: f32) -> GameEvent;
     fn draw(&mut self, fb: &mut FrameBuffer, ctx: &GameCtx);
     fn kind(&self) -> GameKind;
